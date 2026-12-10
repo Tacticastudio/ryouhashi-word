@@ -112,8 +112,8 @@
 </main>
 
 <footer>
-  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、辞書から普通名詞だけを取り出し、ひらがなに変えて使っています。
-  SudachiDict の small には UniDic（The UniDic Consortium、BSD ライセンス）の語彙が含まれます。
+  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語など）を足して使っています。
+  SudachiDict の small には UniDic（The UniDic Consortium、BSD ライセンス）の語彙が、core には NEologd（mecab-unidic-neologd、Toshinori Sato、Apache License 2.0）の語彙が含まれます。
   <a href="LICENSE-SudachiDict.txt">ライセンスの文</a></p>
 </footer>
 
@@ -248,6 +248,13 @@ var KotobaLogic = (function () {
   }
 
   // 連続モードの1回の答え。空は無視（失敗にしない）、通れば正解（点数＝文字数）、それ以外は失敗
+  // 辞書（約67万語・改行区切りの1つの文字列）を Set にせず、文字列のまま indexOf で引く。
+  // 起動時に67万個の文字列を作らないので速く、メモリも軽い。語は3〜8字のひらがなで改行を含まないので、前後に改行を付けて探せば部分一致しない。
+  function wordLookup(text) {
+    var hay = "\n" + text + "\n";
+    return { has: function (w) { return w.length > 0 && w.indexOf("\n") === -1 && hay.indexOf("\n" + w + "\n") !== -1; } };
+  }
+
   function evaluate(input, puzzle, wordSet) {
     var res = judge(input, puzzle, wordSet, new Set());
     if (res.reason === "empty") return { kind: "ignore", reason: "empty", word: res.word, points: 0 };
@@ -325,7 +332,8 @@ var KotobaLogic = (function () {
     normalize: normalize, headOf: headOf, tailOf: tailOf, judge: judge, messageFor: messageFor,
     remaining: remaining, shuffledOrder: shuffledOrder, puzzleAt: puzzleAt, evaluate: evaluate,
     failText: failText, exampleAnswers: exampleAnswers, dateKey: dateKey, puzzleLabel: puzzleLabel,
-    shareText: shareText, parseRecords: parseRecords, recordScore: recordScore, recordsLine: recordsLine
+    shareText: shareText, parseRecords: parseRecords, recordScore: recordScore, recordsLine: recordsLine,
+    wordLookup: wordLookup
   };
 })();
 /* KOTOBA-LOGIC-END */
@@ -336,7 +344,7 @@ var KotobaLogic = (function () {
   var $ = function (id) { return document.getElementById(id); };
 
   var ready = typeof KOTOBA_WORDS === "string" && typeof KOTOBA_PUZZLES !== "undefined" && KOTOBA_PUZZLES.length > 0;
-  var wordSet = ready ? new Set(KOTOBA_WORDS.split("\n")) : new Set();
+  var wordSet = L.wordLookup(ready ? KOTOBA_WORDS : "");
 
   // phase：start → play（答えを待つ）→ correct（正解の表示）→ play … → over。
   // 日付は挑戦を始めた時に1回だけ読む（0時をまたいでも、その挑戦の記録は始めた日のもの）

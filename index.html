@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f3ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>りょうはしワード</title>
+<style>
+  :root { --ink: #1d2433; --sub: #46506a; --bg: #f6f3ea; --card: #ffffff; --accent: #1f5fbf; --ok: #14663a; --ng: #a02323; --line: #8d96ab; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; padding: 8px 12px 16px; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; font-size: 16px; line-height: 1.5; }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 4px 0; text-align: center; }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .puzzle { font-size: 40px; font-weight: bold; line-height: 1.1; text-align: center; margin: 4px 0; letter-spacing: 0.05em; }
+  .big { font-size: 48px; margin: 12px 0; }
+  .when { text-align: center; margin: 4px 0; color: var(--sub); }
+  .rule { margin: 8px 0; padding-left: 1.2em; }
+  .status { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 20px; font-weight: bold; }
+  form { display: flex; gap: 8px; margin: 0; }
+  input[type="text"] { flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 10px; font-size: 20px; font-family: inherit;
+    color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 8px; }
+  button { flex: none; min-height: 48px; min-width: 88px; padding: 0 16px; font-size: 18px; font-family: inherit; font-weight: bold;
+    color: #fff; background: var(--accent); border: 2px solid var(--accent); border-radius: 8px; cursor: pointer; }
+  button.sub { color: var(--accent); background: #fff; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+  .msg { min-height: 28px; margin: 6px 0 0; font-weight: bold; }
+  .msg.ok { color: var(--ok); }
+  .msg.ng { color: var(--ng); }
+  .found { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .found li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+  .result h2 { font-size: 22px; margin: 4px 0; text-align: center; }
+  .score { font-size: 48px; font-weight: bold; text-align: center; margin: 0; line-height: 1.2; }
+  .records { margin: 4px 0; text-align: center; color: var(--sub); }
+  .result h3 { font-size: 16px; margin: 12px 0 4px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; justify-content: center; }
+  textarea { width: 100%; font-size: 16px; font-family: inherit; padding: 6px; border: 2px solid var(--line); border-radius: 8px; }
+  footer { margin: 16px auto 0; max-width: 480px; font-size: 13px; color: var(--sub); }
+  footer a { color: var(--accent); }
+  @media (max-height: 340px) {
+    .puzzle { font-size: 32px; margin: 0; }
+    body { padding-top: 4px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section id="start">
+    <h1>りょうはしワード</h1>
+    <p class="when" id="when"></p>
+    <div class="puzzle big" id="startPuzzle"></div>
+    <ul class="rule">
+      <li>はじめの字とおわりの字があう言葉を、90びょうでたくさん入れよう。</li>
+      <li>ひらがなで、3〜8もじ。「が」「ぱ」は「か」「は」と同じあつかい。</li>
+      <li>「コーヒー」のように「ー」でおわる言葉は、前の字の音（い）でおわる。</li>
+    </ul>
+    <div class="buttons"><button type="button" id="startBtn">はじめる</button></div>
+    <p class="msg ng" id="loadError" hidden>じしょが読みこめませんでした。</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="puzzle" id="puzzle"></div>
+    <div class="status"><span id="time">のこり 90びょう</span><span id="score">0こ</span></div>
+    <form id="form" autocomplete="off">
+      <label for="word" class="sr">言葉を入れる</label>
+      <input type="text" id="word" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <button type="submit" id="submitBtn">いれる</button>
+    </form>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <ul class="found" id="found"></ul>
+  </section>
+
+  <section id="result" class="result" hidden>
+    <h2 id="resultTitle">おしまい！</h2>
+    <p class="score" id="resultScore"></p>
+    <p class="records" id="resultRecords"></p>
+    <p class="records" id="resultDict"></p>
+    <h3>入った言葉</h3>
+    <ul class="found" id="resultFound"></ul>
+    <div id="examplesBox">
+      <h3>ほかには、こんな言葉があるよ</h3>
+      <ul class="found" id="examples"></ul>
+    </div>
+    <div class="buttons">
+      <button type="button" id="copyBtn">けっかをコピー</button>
+      <button type="button" id="againBtn" class="sub">もういちど</button>
+    </div>
+    <p class="msg" id="copyMsg" aria-live="polite"></p>
+    <div id="shareFallback" hidden>
+      <label for="shareText">下の文を選んでコピーしてね</label>
+      <textarea id="shareText" readonly rows="2"></textarea>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、辞書から普通名詞だけを取り出し、ひらがなに変えて使っています。
+  SudachiDict の small には UniDic（The UniDic Consortium、BSD ライセンス）の語彙が含まれます。
+  <a href="LICENSE-SudachiDict.txt">ライセンスの文</a></p>
+</footer>
+
+<script src="words.js"></script>
+<script src="puzzles.js"></script>
+<script>
+/* KOTOBA-LOGIC-START */
+var KotobaLogic = (function () {
+  "use strict";
+
+  var LIMIT_MS = 90000;
+  var MIN_LEN = 3, MAX_LEN = 8;
+  var KEEP_DAYS = 30;
+  var RECORD_KEY = "ryouhashi-word:v1:records";
+  // 2026-12-01 を 0 回目とする。公開後は puzzles の後ろに足すだけにする（端末のお題がずれないため）
+  var BASE_DAY = Date.UTC(2026, 11, 1) / 86400000;
+
+  // 注意：この表と headOf・tailOf は tools/build_words.py にも同じものがある。
+  // 変えるときは両方と tests/fixtures/head_tail_cases.json を同時に変える。
+  // 小さい字 → 大きい字
+  var SMALL = { "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "ゎ": "わ", "っ": "つ", "ゕ": "か", "ゖ": "け" };
+  // 濁点・半濁点 → 清音（ゔ → う も）
+  var DAKU = {};
+  (function () {
+    var from = "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゔ";
+    var to = "かきくけこさしすせそたちつてとはひふへほはひふへほう";
+    for (var i = 0; i < from.length; i++) DAKU[from.charAt(i)] = to.charAt(i);
+  })();
+  var HEADS = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわ";
+  var TAILS = HEADS + "ん";
+  // 「ー」の前の字の母音を調べる表（を は お 段）
+  var VOWEL = {};
+  (function () {
+    var rows = ["あいうえお", "かきくけこ", "さしすせそ", "たちつてと", "なにぬねの", "はひふへほ", "まみむめも", "らりるれろ"];
+    for (var r = 0; r < rows.length; r++)
+      for (var i = 0; i < 5; i++) VOWEL[rows[r].charAt(i)] = "あいうえお".charAt(i);
+    VOWEL["や"] = "あ"; VOWEL["ゆ"] = "う"; VOWEL["よ"] = "お"; VOWEL["わ"] = "あ"; VOWEL["を"] = "お";
+  })();
+
+  function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+  // NFKC → 空白をなくす → カタカナをひらがなに
+  function normalize(s) {
+    var t = String(s).normalize("NFKC").replace(/\s+/g, "");
+    var out = "";
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i), code = t.charCodeAt(i);
+      if (code >= 0x30A1 && code <= 0x30F6) out += String.fromCharCode(code - 0x60);
+      else if (c === "ヴ") out += "ゔ";
+      else out += c;
+    }
+    return out;
+  }
+
+  function isKana(s) { return /^[ぁ-ゖー]+$/.test(s); }
+
+  function toSeion(c) {
+    if (has(SMALL, c)) c = SMALL[c];
+    return has(DAKU, c) ? DAKU[c] : c;
+  }
+
+  // お題と比べるはじめの字（清音）。比べられなければ null
+  function headOf(word) {
+    if (!word) return null;
+    var c = toSeion(word.charAt(0));
+    return HEADS.indexOf(c) >= 0 ? c : null;
+  }
+
+  // お題と比べるおわりの字（清音）。「ー」で終わる語は前の字の母音、小さい字は大きい字
+  function tailOf(word) {
+    var body = word.replace(/ー+$/, "");
+    if (!body) return null;
+    var c = toSeion(body.charAt(body.length - 1));
+    if (body.length !== word.length) {
+      if (c === "ん") return "ん";
+      return has(VOWEL, c) ? VOWEL[c] : null;
+    }
+    return TAILS.indexOf(c) >= 0 ? c : null;
+  }
+
+  // 判定。reason は empty / notKana / length / head / tail / dup / notWord / ok の順に調べる
+  function judge(input, puzzle, wordSet, accepted) {
+    var w = normalize(input);
+    var r = function (ok, reason) { return { ok: ok, reason: reason, word: w }; };
+    if (w.length === 0) return r(false, "empty");
+    if (!isKana(w)) return r(false, "notKana");
+    if (w.length < MIN_LEN || w.length > MAX_LEN) return r(false, "length");
+    if (headOf(w) !== puzzle.head) return r(false, "head");
+    if (tailOf(w) !== puzzle.tail) return r(false, "tail");
+    if (accepted.has(w)) return r(false, "dup");
+    if (!wordSet.has(w)) return r(false, "notWord");
+    return r(true, "ok");
+  }
+
+  function messageFor(result, puzzle) {
+    switch (result.reason) {
+      case "ok": return "○「" + result.word + "」";
+      case "empty": return "言葉を入れてね";
+      case "notKana": return "ひらがなで入れてね";
+      case "length": return MIN_LEN + "〜" + MAX_LEN + "文字の言葉だよ";
+      case "head": return "「" + puzzle.head + "」ではじまる言葉だよ";
+      case "tail": return "「" + puzzle.tail + "」でおわる言葉だよ";
+      case "dup": return "もう入れたよ";
+      default: return "じしょにないみたい";
+    }
+  }
+
+  // 残り時間(ms)。数でない値や開始前は limitMs、0 未満にはしない
+  function remaining(startMs, nowMs, limitMs) {
+    if (typeof startMs !== "number" || typeof nowMs !== "number" || !isFinite(startMs) || !isFinite(nowMs)) return limitMs;
+    if (nowMs < startMs) return limitMs;
+    return Math.max(0, limitMs - (nowMs - startMs));
+  }
+
+  // 2026-12-01 を 0 とする日数（月は 1〜12）
+  function dayNumber(y, m, d) { return Date.UTC(y, m - 1, d) / 86400000 - BASE_DAY; }
+
+  // 日付からお題を選ぶ。raw は [はじめ, おわり, [答えの例…]] の並び
+  function puzzleFor(y, m, d, raw) {
+    var n = dayNumber(y, m, d);
+    var len = raw.length;
+    var index = ((n % len) + len) % len;
+    var p = raw[index];
+    return { head: p[0], tail: p[1], examples: p[2], index: index, day: n };
+  }
+
+  // 辞書の中で、お題に合う語の数
+  function countAnswers(puzzle, wordSet) {
+    var count = 0;
+    wordSet.forEach(function (w) {
+      if (headOf(w) === puzzle.head && tailOf(w) === puzzle.tail) count++;
+    });
+    return count;
+  }
+
+  // 見つけなかった答えの例（最大 limit 語）。例は一覧に載せた言葉だけ
+  function unfoundExamples(puzzle, foundList, limit) {
+    var out = [];
+    for (var i = 0; i < puzzle.examples.length && out.length < limit; i++)
+      if (foundList.indexOf(puzzle.examples[i]) < 0) out.push(puzzle.examples[i]);
+    return out;
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dateKey(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
+  function puzzleLabel(puzzle) { return puzzle.head + " 〜 " + puzzle.tail; }
+
+  // 見せ合う文。答えは入れない
+  function shareText(m, d, puzzle, score) {
+    var round = puzzle.day + 1;
+    var no = round >= 1 ? "（第" + round + "回）" : " ";
+    return "りょうはしワード " + m + "/" + d + no + puzzle.head + "〜" + puzzle.tail + " " + score + "こ";
+  }
+
+  // 記録。値は信用せず、壊れた項目は捨てる。{"2026-12-09":{"first":7,"best":9}}
+  function validScore(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= 999; }
+  function parseRecords(text, keepKey) {
+    var out = {};
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return out; }
+    if (data === null || typeof data !== "object" || Array.isArray(data)) return out;
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      if (v === null || typeof v !== "object" || Array.isArray(v)) return;
+      if (!validScore(v.first) || !validScore(v.best)) return;
+      out[k] = { first: v.first, best: v.best };
+    });
+    return prune(out, keepKey);
+  }
+  // 新しい 30 日分だけ残す
+  // keepKey（今日）は 30 日分に入らなくても必ず残す
+  function prune(records, keepKey) {
+    var keys = Object.keys(records).sort().slice(-KEEP_DAYS);
+    if (keepKey && has(records, keepKey) && keys.indexOf(keepKey) < 0) keys[0] = keepKey;
+    var out = {};
+    keys.forEach(function (k) { out[k] = records[k]; });
+    return out;
+  }
+  // その日の記録に点数を足した新しい記録を返す（1回目は変えず、いちばんは大きいほう）
+  function addRecord(records, key, score) {
+    var out = {};
+    Object.keys(records).forEach(function (k) { out[k] = records[k]; });
+    if (has(out, key)) out[key] = { first: out[key].first, best: Math.max(out[key].best, score) };
+    else out[key] = { first: score, best: score };
+    return prune(out, key);
+  }
+
+  return {
+    LIMIT_MS: LIMIT_MS, RECORD_KEY: RECORD_KEY,
+    normalize: normalize, headOf: headOf, tailOf: tailOf, judge: judge, messageFor: messageFor,
+    remaining: remaining, dayNumber: dayNumber, puzzleFor: puzzleFor, countAnswers: countAnswers,
+    unfoundExamples: unfoundExamples, dateKey: dateKey, puzzleLabel: puzzleLabel, shareText: shareText,
+    parseRecords: parseRecords, addRecord: addRecord
+  };
+})();
+/* KOTOBA-LOGIC-END */
+
+(function () {
+  "use strict";
+  var L = KotobaLogic;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // 日付は起動時に1回だけ読む（0時をまたいでもお題を変えない）
+  var now = new Date();
+  var Y = now.getFullYear(), M = now.getMonth() + 1, D = now.getDate();
+  var TODAY = L.dateKey(Y, M, D);
+
+  var ready = typeof KOTOBA_WORDS === "string" && typeof KOTOBA_PUZZLES !== "undefined" && KOTOBA_PUZZLES.length > 0;
+  var wordSet = ready ? new Set(KOTOBA_WORDS.split("\n")) : new Set();
+  var puzzle = ready ? L.puzzleFor(Y, M, D, KOTOBA_PUZZLES) : null;
+
+  var state = { phase: "start", startMs: null, accepted: new Set(), found: [], raf: 0 };
+
+  function show(name) {
+    ["start", "play", "result"].forEach(function (id) { $(id).hidden = id !== name; });
+  }
+  function fillList(ul, words) {
+    ul.textContent = "";
+    words.forEach(function (w) {
+      var li = document.createElement("li");
+      li.textContent = w;
+      ul.appendChild(li);
+    });
+  }
+  function setMsg(text, kind) {
+    var el = $("msg");
+    el.textContent = text;
+    el.className = "msg" + (kind ? " " + kind : "");
+  }
+
+  // localStorage は使えない・壊れていることがあるので、どちらも落ちないようにする
+  function loadRecords() {
+    try { return L.parseRecords(localStorage.getItem(L.RECORD_KEY), TODAY); } catch (e) { return {}; }
+  }
+  function saveRecords(records) {
+    try { localStorage.setItem(L.RECORD_KEY, JSON.stringify(records)); } catch (e) { /* 保存できなくても遊べる */ }
+  }
+
+  function renderTime(ms) {
+    $("time").textContent = "のこり " + Math.ceil(ms / 1000) + "びょう";
+  }
+
+  function startGame() {
+    if (!ready) return;
+    state = { phase: "play", startMs: null, accepted: new Set(), found: [], raf: 0 };
+    $("puzzle").textContent = L.puzzleLabel(puzzle);
+    $("score").textContent = "0こ";
+    renderTime(L.LIMIT_MS);
+    setMsg("", "");
+    fillList($("found"), []);
+    $("word").value = "";
+    $("word").disabled = false;
+    $("submitBtn").disabled = false;
+    show("play");
+    $("word").focus();
+    state.raf = requestAnimationFrame(frame);
+  }
+
+  // 時間は requestAnimationFrame の引数の時刻だけで測る
+  function frame(ts) {
+    if (state.phase !== "play") return;
+    if (state.startMs === null) state.startMs = ts;
+    var rest = L.remaining(state.startMs, ts, L.LIMIT_MS);
+    renderTime(rest);
+    if (rest <= 0) finish();
+    else state.raf = requestAnimationFrame(frame);
+  }
+
+  function onSubmit(ev) {
+    ev.preventDefault();
+    if (state.phase !== "play") return;
+    var input = $("word");
+    var res = L.judge(input.value, puzzle, wordSet, state.accepted);
+    if (res.ok) {
+      state.accepted.add(res.word);
+      state.found.push(res.word);
+      $("score").textContent = state.found.length + "こ";
+      fillList($("found"), state.found);
+    }
+    setMsg(L.messageFor(res, puzzle), res.ok ? "ok" : "ng");
+    input.value = "";
+    input.focus(); // キーボードを閉じない
+  }
+
+  function finish() {
+    if (state.phase !== "play") return;
+    state.phase = "over";
+    cancelAnimationFrame(state.raf);
+    $("word").disabled = true;
+    $("submitBtn").disabled = true;
+    var score = state.found.length;
+    var records = L.addRecord(loadRecords(), TODAY, score);
+    saveRecords(records);
+    var rec = records[TODAY] || { first: score, best: score }; // 念のための保険
+    $("resultScore").textContent = score + "こ";
+    $("resultRecords").textContent = "今日の1回目：" + rec.first + "こ　今日のいちばん：" + rec.best + "こ";
+    $("resultDict").textContent = "じしょには " + L.countAnswers(puzzle, wordSet) + "こ あったよ";
+    fillList($("resultFound"), state.found);
+    var ex = L.unfoundExamples(puzzle, state.found, 10);
+    fillList($("examples"), ex);
+    $("examplesBox").hidden = ex.length === 0;
+    $("copyMsg").textContent = "";
+    $("shareFallback").hidden = true;
+    show("result");
+    $("againBtn").focus();
+  }
+
+  function copyResult() {
+    var text = L.shareText(M, D, puzzle, state.found.length);
+    var fallback = function () {
+      $("shareFallback").hidden = false;
+      var box = $("shareText");
+      box.value = text;
+      box.focus();
+      box.select();
+      $("copyMsg").textContent = "";
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          $("shareFallback").hidden = true;
+          $("copyMsg").textContent = "コピーしたよ";
+        }, fallback);
+        return;
+      }
+    } catch (e) { /* fallback へ */ }
+    fallback();
+  }
+
+  if (ready) {
+    $("when").textContent = M + "月" + D + "日のお題" + (puzzle.day >= 0 ? "（第" + (puzzle.day + 1) + "回）" : "");
+    $("startPuzzle").textContent = L.puzzleLabel(puzzle);
+  } else {
+    $("loadError").hidden = false;
+    $("startBtn").disabled = true;
+  }
+  $("startBtn").addEventListener("click", startGame);
+  $("againBtn").addEventListener("click", startGame);
+  $("form").addEventListener("submit", onSubmit);
+  $("copyBtn").addEventListener("click", copyResult);
+})();
+// ホーム画面用の Service Worker。file:// では使えない（http(s) のときだけ登録する）。
+// scope は指定しない（sw.js と同じ場所の下だけが対象になる）。
+if ((location.protocol === "http:" || location.protocol === "https:") && "serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* 登録できなくても遊べる */ });
+  });
+}
+</script>
+</body>
+</html>

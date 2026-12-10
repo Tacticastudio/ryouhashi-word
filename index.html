@@ -21,10 +21,11 @@
   [hidden] { display: none !important; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .puzzle { font-size: 40px; font-weight: bold; line-height: 1.1; text-align: center; margin: 4px 0; letter-spacing: 0.05em; }
-  .big { font-size: 48px; margin: 12px 0; }
-  .when { text-align: center; margin: 4px 0; color: var(--sub); }
   .rule { margin: 8px 0; padding-left: 1.2em; }
-  .status { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 20px; font-weight: bold; }
+  .status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin: 0 0 4px; font-size: 18px; font-weight: bold; }
+  .answer { font-size: 28px; font-weight: bold; text-align: center; margin: 8px 0 0; overflow-wrap: anywhere; }
+  .gain { font-size: 40px; font-weight: bold; color: var(--ok); text-align: center; margin: 0; line-height: 1.2; }
+  .newbest { font-weight: bold; color: var(--ok); }
   form { display: flex; gap: 8px; margin: 0; }
   input[type="text"] { flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 10px; font-size: 20px; font-family: inherit;
     color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 8px; }
@@ -34,13 +35,13 @@
   button:disabled { opacity: 0.5; cursor: default; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
   .msg { min-height: 28px; margin: 6px 0 0; font-weight: bold; }
-  .msg.ok { color: var(--ok); }
   .msg.ng { color: var(--ng); }
+  .reason { margin: 4px 0; text-align: center; font-weight: bold; color: var(--ng); }
   .found { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .found li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
   .result h2 { font-size: 22px; margin: 4px 0; text-align: center; }
   .score { font-size: 48px; font-weight: bold; text-align: center; margin: 0; line-height: 1.2; }
-  .records { margin: 4px 0; text-align: center; color: var(--sub); }
+  .records { margin: 4px 0; text-align: center; color: var(--sub); text-wrap: balance; }
   .result h3 { font-size: 16px; margin: 12px 0 4px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; justify-content: center; }
   textarea { width: 100%; font-size: 16px; font-family: inherit; padding: 6px; border: 2px solid var(--line); border-radius: 8px; }
@@ -56,38 +57,46 @@
 <main>
   <section id="start">
     <h1>りょうはしワード</h1>
-    <p class="when" id="when"></p>
-    <div class="puzzle big" id="startPuzzle"></div>
     <ul class="rule">
-      <li>はじめの字とおわりの字があう言葉を、90びょうでたくさん入れよう。</li>
+      <li>1もんにつき30びょう。はじめの字とおわりの字があう言葉を、1つだけ答えよう。</li>
+      <li>点数は答えの文字数。長い言葉ほど高い点！</li>
+      <li>まちがえたり、時間がきれたりしたら、そこでおしまい。</li>
+      <li>さいごまで遊ぶと記録されます（とちゅうでやめると記録されません）。</li>
       <li>ひらがなで、3〜8もじ。「が」「ぱ」は「か」「は」と同じあつかい。</li>
       <li>「コーヒー」のように「ー」でおわる言葉は、前の字の音（い）でおわる。</li>
     </ul>
+    <p class="records" id="startRecords"></p>
     <div class="buttons"><button type="button" id="startBtn">はじめる</button></div>
     <p class="msg ng" id="loadError" hidden>じしょが読みこめませんでした。</p>
   </section>
 
   <section id="play" hidden>
     <div class="puzzle" id="puzzle"></div>
-    <div class="status"><span id="time">のこり 90びょう</span><span id="score">0こ</span></div>
+    <div class="status"><span id="time">のこり 30びょう</span><span id="qno">1もんめ</span><span id="score">0点</span></div>
     <form id="form" autocomplete="off">
       <label for="word" class="sr">言葉を入れる</label>
       <input type="text" id="word" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
-      <button type="submit" id="submitBtn">いれる</button>
+      <button type="submit" id="submitBtn">こたえる</button>
     </form>
-    <p class="msg" id="msg" aria-live="polite"></p>
-    <ul class="found" id="found"></ul>
+  </section>
+
+  <section id="correct" hidden>
+    <div class="puzzle" id="correctPuzzle"></div>
+    <p class="answer" id="correctLine"></p>
+    <p class="gain" id="gain"></p>
+    <p class="records" id="correctTotal"></p>
+    <div class="buttons"><button type="button" id="nextBtn" aria-describedby="correctLine correctTotal">つぎへ</button></div>
   </section>
 
   <section id="result" class="result" hidden>
     <h2 id="resultTitle">おしまい！</h2>
+    <p class="reason" id="resultReason"></p>
     <p class="score" id="resultScore"></p>
+    <p class="records" id="resultCount"></p>
+    <p class="records newbest" id="resultNew" hidden></p>
     <p class="records" id="resultRecords"></p>
-    <p class="records" id="resultDict"></p>
-    <h3>入った言葉</h3>
-    <ul class="found" id="resultFound"></ul>
     <div id="examplesBox">
-      <h3>ほかには、こんな言葉があるよ</h3>
+      <h3 id="examplesTitle">この問題の答えの例</h3>
       <ul class="found" id="examples"></ul>
     </div>
     <div class="buttons">
@@ -115,12 +124,13 @@
 var KotobaLogic = (function () {
   "use strict";
 
-  var LIMIT_MS = 90000;
+  var LIMIT_MS = 30000; // 1問ごとの制限時間
   var MIN_LEN = 3, MAX_LEN = 8;
   var KEEP_DAYS = 30;
-  var RECORD_KEY = "ryouhashi-word:v1:records";
-  // 2026-12-01 を 0 回目とする。公開後は puzzles の後ろに足すだけにする（端末のお題がずれないため）
-  var BASE_DAY = Date.UTC(2026, 11, 1) / 86400000;
+  // v1 は「言葉の個数」の記録だった（意味が違うので読まない）
+  var RECORD_KEY = "ryouhashi-word:v2:records";
+  // 点数の上限＝お題の数（133）× 最長の文字数。お題を足すときはここも直す（テストが見ている）
+  var MAX_SCORE = 133 * MAX_LEN;
 
   // 注意：この表と headOf・tailOf は tools/build_words.py にも同じものがある。
   // 変えるときは両方と tests/fixtures/head_tail_cases.json を同時に変える。
@@ -194,7 +204,7 @@ var KotobaLogic = (function () {
     if (w.length < MIN_LEN || w.length > MAX_LEN) return r(false, "length");
     if (headOf(w) !== puzzle.head) return r(false, "head");
     if (tailOf(w) !== puzzle.tail) return r(false, "tail");
-    if (accepted.has(w)) return r(false, "dup");
+    if (accepted.has(w)) return r(false, "dup"); // 連続モードでは使わない（evaluate は空の Set を渡す）
     if (!wordSet.has(w)) return r(false, "notWord");
     return r(true, "ok");
   }
@@ -219,86 +229,103 @@ var KotobaLogic = (function () {
     return Math.max(0, limitMs - (nowMs - startMs));
   }
 
-  // 2026-12-01 を 0 とする日数（月は 1〜12）
-  function dayNumber(y, m, d) { return Date.UTC(y, m - 1, d) / 86400000 - BASE_DAY; }
-
-  // 日付からお題を選ぶ。raw は [はじめ, おわり, [答えの例…]] の並び
-  function puzzleFor(y, m, d, raw) {
-    var n = dayNumber(y, m, d);
-    var len = raw.length;
-    var index = ((n % len) + len) % len;
-    var p = raw[index];
-    return { head: p[0], tail: p[1], examples: p[2], index: index, day: n };
+  // 0〜n-1 を並べ替えた順番（Fisher–Yates）。rand は [0, 1) を返す関数（テストで固定できる）
+  function shuffledOrder(n, rand) {
+    var next = rand || Math.random;
+    var a = [];
+    for (var i = 0; i < n; i++) a.push(i);
+    for (var k = n - 1; k > 0; k--) {
+      var j = Math.min(k, Math.floor(next() * (k + 1))); // next() が 1 を返しても範囲の外に出ない
+      var t = a[k]; a[k] = a[j]; a[j] = t;
+    }
+    return a;
   }
 
-  // 辞書の中で、お題に合う語の数
-  function countAnswers(puzzle, wordSet) {
-    var count = 0;
-    wordSet.forEach(function (w) {
-      if (headOf(w) === puzzle.head && tailOf(w) === puzzle.tail) count++;
-    });
-    return count;
+  // raw は [はじめ, おわり, [答えの例…]] の並び。order の index 番目のお題を返す
+  function puzzleAt(raw, order, index) {
+    var p = raw[order[index]];
+    return { head: p[0], tail: p[1], examples: p[2] };
   }
 
-  // 見つけなかった答えの例（最大 limit 語）。例は一覧に載せた言葉だけ
-  function unfoundExamples(puzzle, foundList, limit) {
-    var out = [];
-    for (var i = 0; i < puzzle.examples.length && out.length < limit; i++)
-      if (foundList.indexOf(puzzle.examples[i]) < 0) out.push(puzzle.examples[i]);
-    return out;
+  // 連続モードの1回の答え。空は無視（失敗にしない）、通れば正解（点数＝文字数）、それ以外は失敗
+  function evaluate(input, puzzle, wordSet) {
+    var res = judge(input, puzzle, wordSet, new Set());
+    if (res.reason === "empty") return { kind: "ignore", reason: "empty", word: res.word, points: 0 };
+    if (res.ok) return { kind: "correct", reason: "ok", word: res.word, points: res.word.length };
+    return { kind: "fail", reason: res.reason, word: res.word, points: 0 };
   }
+
+  // 失敗の理由の文。timeout は時間切れ、それ以外は判定の理由
+  function failText(reason, puzzle) {
+    if (reason === "timeout") return "時間切れだよ";
+    return messageFor({ ok: false, reason: reason, word: "" }, puzzle);
+  }
+
+  // 失敗した問題の答えの例（厳選リストの先頭から最大 limit 語）
+  function exampleAnswers(puzzle, limit) { return puzzle.examples.slice(0, limit); }
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function dateKey(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
   function puzzleLabel(puzzle) { return puzzle.head + " 〜 " + puzzle.tail; }
 
   // 見せ合う文。答えは入れない
-  function shareText(m, d, puzzle, score) {
-    var round = puzzle.day + 1;
-    var no = round >= 1 ? "（第" + round + "回）" : " ";
-    return "りょうはしワード " + m + "/" + d + no + puzzle.head + "〜" + puzzle.tail + " " + score + "こ";
+  function shareText(m, d, count, score) {
+    return "りょうはしワード " + m + "/" + d + " " + count + "もん " + score + "てん";
   }
 
-  // 記録。値は信用せず、壊れた項目は捨てる。{"2026-12-09":{"first":7,"best":9}}
-  function validScore(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= 999; }
+  // 記録。値は信用せず、壊れた項目は捨てる。{"days":{"2026-12-10":12},"best":20}
+  // days は日ごとの最高点（30日分だけ）、best はこれまでの最高点（消えない）
+  function validScore(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= MAX_SCORE; }
   function parseRecords(text, keepKey) {
-    var out = {};
+    var out = { days: {}, best: 0 };
     var data;
     try { data = JSON.parse(text); } catch (e) { return out; }
     if (data === null || typeof data !== "object" || Array.isArray(data)) return out;
-    Object.keys(data).forEach(function (k) {
-      var v = data[k];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
-      if (v === null || typeof v !== "object" || Array.isArray(v)) return;
-      if (!validScore(v.first) || !validScore(v.best)) return;
-      out[k] = { first: v.first, best: v.best };
-    });
-    return prune(out, keepKey);
+    if (validScore(data.best)) out.best = data.best;
+    var days = data.days;
+    if (days !== null && typeof days === "object" && !Array.isArray(days)) {
+      Object.keys(days).forEach(function (k) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !validScore(days[k])) return;
+        out.days[k] = days[k];
+        if (days[k] > out.best) out.best = days[k]; // これまでの最高は、どの日の最高より低くならない
+      });
+    }
+    out.days = prune(out.days, keepKey);
+    return out;
   }
   // 新しい 30 日分だけ残す
   // keepKey（今日）は 30 日分に入らなくても必ず残す
-  function prune(records, keepKey) {
-    var keys = Object.keys(records).sort().slice(-KEEP_DAYS);
-    if (keepKey && has(records, keepKey) && keys.indexOf(keepKey) < 0) keys[0] = keepKey;
+  function prune(days, keepKey) {
+    var keys = Object.keys(days).sort().slice(-KEEP_DAYS);
+    if (keepKey && has(days, keepKey) && keys.indexOf(keepKey) < 0) keys[0] = keepKey;
     var out = {};
-    keys.forEach(function (k) { out[k] = records[k]; });
+    keys.forEach(function (k) { out[k] = days[k]; });
     return out;
   }
-  // その日の記録に点数を足した新しい記録を返す（1回目は変えず、いちばんは大きいほう）
-  function addRecord(records, key, score) {
-    var out = {};
-    Object.keys(records).forEach(function (k) { out[k] = records[k]; });
-    if (has(out, key)) out[key] = { first: out[key].first, best: Math.max(out[key].best, score) };
-    else out[key] = { first: score, best: score };
-    return prune(out, key);
+  // 1回の結果を足した新しい記録と、更新したかどうか（元の records は変えない）
+  function recordScore(records, key, score) {
+    var s = validScore(score) ? score : 0;
+    var days = {};
+    Object.keys(records.days).forEach(function (k) { days[k] = records.days[k]; });
+    var prevDay = has(days, key) ? days[key] : 0;
+    days[key] = Math.max(prevDay, s);
+    return {
+      records: { days: prune(days, key), best: Math.max(records.best, s) },
+      newDayBest: s > prevDay,
+      newAllBest: s > records.best
+    };
+  }
+  function recordsLine(records, key) {
+    var day = has(records.days, key) ? records.days[key] : 0;
+    return "今日の最高点：" + day + "点　これまでの最高点：" + records.best + "点";
   }
 
   return {
-    LIMIT_MS: LIMIT_MS, RECORD_KEY: RECORD_KEY,
+    LIMIT_MS: LIMIT_MS, MAX_SCORE: MAX_SCORE, RECORD_KEY: RECORD_KEY,
     normalize: normalize, headOf: headOf, tailOf: tailOf, judge: judge, messageFor: messageFor,
-    remaining: remaining, dayNumber: dayNumber, puzzleFor: puzzleFor, countAnswers: countAnswers,
-    unfoundExamples: unfoundExamples, dateKey: dateKey, puzzleLabel: puzzleLabel, shareText: shareText,
-    parseRecords: parseRecords, addRecord: addRecord
+    remaining: remaining, shuffledOrder: shuffledOrder, puzzleAt: puzzleAt, evaluate: evaluate,
+    failText: failText, exampleAnswers: exampleAnswers, dateKey: dateKey, puzzleLabel: puzzleLabel,
+    shareText: shareText, parseRecords: parseRecords, recordScore: recordScore, recordsLine: recordsLine
   };
 })();
 /* KOTOBA-LOGIC-END */
@@ -308,19 +335,15 @@ var KotobaLogic = (function () {
   var L = KotobaLogic;
   var $ = function (id) { return document.getElementById(id); };
 
-  // 日付は起動時に1回だけ読む（0時をまたいでもお題を変えない）
-  var now = new Date();
-  var Y = now.getFullYear(), M = now.getMonth() + 1, D = now.getDate();
-  var TODAY = L.dateKey(Y, M, D);
-
   var ready = typeof KOTOBA_WORDS === "string" && typeof KOTOBA_PUZZLES !== "undefined" && KOTOBA_PUZZLES.length > 0;
   var wordSet = ready ? new Set(KOTOBA_WORDS.split("\n")) : new Set();
-  var puzzle = ready ? L.puzzleFor(Y, M, D, KOTOBA_PUZZLES) : null;
 
-  var state = { phase: "start", startMs: null, accepted: new Set(), found: [], raf: 0 };
+  // phase：start → play（答えを待つ）→ correct（正解の表示）→ play … → over。
+  // 日付は挑戦を始めた時に1回だけ読む（0時をまたいでも、その挑戦の記録は始めた日のもの）
+  var state = { phase: "start", raf: 0 };
 
   function show(name) {
-    ["start", "play", "result"].forEach(function (id) { $(id).hidden = id !== name; });
+    ["start", "play", "correct", "result"].forEach(function (id) { $(id).hidden = id !== name; });
   }
   function fillList(ul, words) {
     ul.textContent = "";
@@ -330,35 +353,51 @@ var KotobaLogic = (function () {
       ul.appendChild(li);
     });
   }
-  function setMsg(text, kind) {
-    var el = $("msg");
-    el.textContent = text;
-    el.className = "msg" + (kind ? " " + kind : "");
+  function todayParts() {
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+    return { m: m, d: d, key: L.dateKey(y, m, d) };
   }
 
   // localStorage は使えない・壊れていることがあるので、どちらも落ちないようにする
-  function loadRecords() {
-    try { return L.parseRecords(localStorage.getItem(L.RECORD_KEY), TODAY); } catch (e) { return {}; }
+  function loadRecords(key) {
+    try { return L.parseRecords(localStorage.getItem(L.RECORD_KEY), key); } catch (e) { return L.parseRecords(null, key); }
   }
   function saveRecords(records) {
     try { localStorage.setItem(L.RECORD_KEY, JSON.stringify(records)); } catch (e) { /* 保存できなくても遊べる */ }
   }
 
+  // 秒が変わったときだけ書く（毎フレーム書き換えない）
+  var shownSec = null;
   function renderTime(ms) {
-    $("time").textContent = "のこり " + Math.ceil(ms / 1000) + "びょう";
+    var sec = Math.ceil(ms / 1000);
+    if (sec === shownSec) return;
+    shownSec = sec;
+    $("time").textContent = "のこり " + sec + "びょう";
   }
 
   function startGame() {
     if (!ready) return;
-    state = { phase: "play", startMs: null, accepted: new Set(), found: [], raf: 0 };
-    $("puzzle").textContent = L.puzzleLabel(puzzle);
-    $("score").textContent = "0こ";
+    cancelAnimationFrame(state.raf);
+    var t = todayParts();
+    state = { phase: "play", order: L.shuffledOrder(KOTOBA_PUZZLES.length), index: 0, solved: 0, total: 0,
+      puzzle: null, startMs: null, raf: 0, m: t.m, d: t.d, key: t.key };
+    showQuestion();
+  }
+
+  // いまの index のお題を出して、30秒を数え始める
+  function showQuestion() {
+    state.phase = "play";
+    state.puzzle = L.puzzleAt(KOTOBA_PUZZLES, state.order, state.index);
+    state.startMs = null;
+    state.lastTs = null;
+    state.wasHidden = false;
+    shownSec = null;
+    $("puzzle").textContent = L.puzzleLabel(state.puzzle);
+    $("qno").textContent = (state.index + 1) + "もんめ";
+    $("score").textContent = state.total + "点";
     renderTime(L.LIMIT_MS);
-    setMsg("", "");
-    fillList($("found"), []);
     $("word").value = "";
-    $("word").disabled = false;
-    $("submitBtn").disabled = false;
     show("play");
     $("word").focus();
     state.raf = requestAnimationFrame(frame);
@@ -368,9 +407,16 @@ var KotobaLogic = (function () {
   function frame(ts) {
     if (state.phase !== "play") return;
     if (state.startMs === null) state.startMs = ts;
+    // 画面が隠れていた間（別のタブ・画面ロック）は数えない：戻った最初のコマで、隠れていた分だけ開始時刻をずらす。
+    // タブの時計は使わず、rAF の時刻どうしの差だけで測る（基準を混ぜない）
+    if (state.wasHidden && !document.hidden) {
+      if (state.lastTs !== null) state.startMs += ts - state.lastTs;
+      state.wasHidden = false;
+    }
+    state.lastTs = ts;
     var rest = L.remaining(state.startMs, ts, L.LIMIT_MS);
     renderTime(rest);
-    if (rest <= 0) finish();
+    if (rest <= 0) finish("timeout");
     else state.raf = requestAnimationFrame(frame);
   }
 
@@ -378,35 +424,59 @@ var KotobaLogic = (function () {
     ev.preventDefault();
     if (state.phase !== "play") return;
     var input = $("word");
-    var res = L.judge(input.value, puzzle, wordSet, state.accepted);
-    if (res.ok) {
-      state.accepted.add(res.word);
-      state.found.push(res.word);
-      $("score").textContent = state.found.length + "こ";
-      fillList($("found"), state.found);
+    var res = L.evaluate(input.value, state.puzzle, wordSet);
+    if (res.kind === "ignore") { // 空のまま。何もしない
+      input.value = "";
+      input.focus(); // キーボードを閉じない
+      return;
     }
-    setMsg(L.messageFor(res, puzzle), res.ok ? "ok" : "ng");
-    input.value = "";
-    input.focus(); // キーボードを閉じない
+    if (res.kind === "fail") { finish(res.reason); return; }
+    // 正解：「つぎへ」を押すまで時間は止まる
+    cancelAnimationFrame(state.raf);
+    state.phase = "correct";
+    state.correctAt = performance.now();
+    state.solved++;
+    state.total += res.points;
+    $("correctPuzzle").textContent = L.puzzleLabel(state.puzzle);
+    $("correctLine").textContent = "「" + res.word + "」（" + res.word.length + "文字）";
+    $("gain").textContent = "＋" + res.points + "点";
+    $("correctTotal").textContent = "ごうけい " + state.total + "点";
+    $("nextBtn").textContent = state.index + 1 >= state.order.length ? "けっかを見る" : "つぎへ";
+    show("correct");
+    $("nextBtn").focus();
   }
 
-  function finish() {
-    if (state.phase !== "play") return;
+  // 正解の画面に入った直後は「つぎへ」を受けない（Enter の連打で正解の画面を素通りしないため）
+  var NEXT_GUARD_MS = 300;
+  function onNext() {
+    if (state.phase !== "correct") return;
+    if (performance.now() - state.correctAt < NEXT_GUARD_MS) return;
+    if (state.index + 1 >= state.order.length) { finish("clear"); return; }
+    state.index++;
+    showQuestion();
+  }
+
+  // reason：判定の理由（head・notWord など）か、timeout（時間切れ）か、clear（ぜんもんクリア）
+  function finish(reason) {
+    if (state.phase !== "play" && state.phase !== "correct") return;
     state.phase = "over";
     cancelAnimationFrame(state.raf);
-    $("word").disabled = true;
-    $("submitBtn").disabled = true;
-    var score = state.found.length;
-    var records = L.addRecord(loadRecords(), TODAY, score);
-    saveRecords(records);
-    var rec = records[TODAY] || { first: score, best: score }; // 念のための保険
-    $("resultScore").textContent = score + "こ";
-    $("resultRecords").textContent = "今日の1回目：" + rec.first + "こ　今日のいちばん：" + rec.best + "こ";
-    $("resultDict").textContent = "じしょには " + L.countAnswers(puzzle, wordSet) + "こ あったよ";
-    fillList($("resultFound"), state.found);
-    var ex = L.unfoundExamples(puzzle, state.found, 10);
-    fillList($("examples"), ex);
-    $("examplesBox").hidden = ex.length === 0;
+    var cleared = reason === "clear";
+    var out = L.recordScore(loadRecords(state.key), state.key, state.total);
+    saveRecords(out.records);
+    $("resultTitle").textContent = cleared ? "ぜんもんクリア！" : reason === "timeout" ? "じかんぎれ！" : "おしまい！";
+    $("resultReason").textContent = cleared ? "ぜんぶの問題に正解したよ！" : L.failText(reason, state.puzzle);
+    $("resultScore").textContent = state.total + "点";
+    $("resultCount").textContent = state.solved + "もん せいかい";
+    var banner = out.newAllBest ? "さいこう記録！" : out.newDayBest ? "今日の最高点を更新！" : "";
+    $("resultNew").textContent = banner;
+    $("resultNew").hidden = banner === "";
+    $("resultRecords").textContent = L.recordsLine(out.records, state.key);
+    $("examplesBox").hidden = cleared;
+    if (!cleared) {
+      $("examplesTitle").textContent = "「" + L.puzzleLabel(state.puzzle) + "」の答えの例";
+      fillList($("examples"), L.exampleAnswers(state.puzzle, 3));
+    }
     $("copyMsg").textContent = "";
     $("shareFallback").hidden = true;
     show("result");
@@ -414,7 +484,7 @@ var KotobaLogic = (function () {
   }
 
   function copyResult() {
-    var text = L.shareText(M, D, puzzle, state.found.length);
+    var text = L.shareText(state.m, state.d, state.solved, state.total);
     var fallback = function () {
       $("shareFallback").hidden = false;
       var box = $("shareText");
@@ -436,14 +506,18 @@ var KotobaLogic = (function () {
   }
 
   if (ready) {
-    $("when").textContent = M + "月" + D + "日のお題" + (puzzle.day >= 0 ? "（第" + (puzzle.day + 1) + "回）" : "");
-    $("startPuzzle").textContent = L.puzzleLabel(puzzle);
+    var t0 = todayParts();
+    $("startRecords").textContent = L.recordsLine(loadRecords(t0.key), t0.key);
   } else {
     $("loadError").hidden = false;
     $("startBtn").disabled = true;
   }
   $("startBtn").addEventListener("click", startGame);
   $("againBtn").addEventListener("click", startGame);
+  $("nextBtn").addEventListener("click", onNext);
+  // 押しっぱなしの繰り返し（repeat）では「つぎへ」を押さない
+  $("nextBtn").addEventListener("keydown", function (ev) { if (ev.repeat) ev.preventDefault(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) state.wasHidden = true; });
   $("form").addEventListener("submit", onSubmit);
   $("copyBtn").addEventListener("click", copyResult);
 })();

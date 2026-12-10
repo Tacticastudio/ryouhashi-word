@@ -9,6 +9,9 @@ core 辞書（どちらも版 20261015）から読みを取り出し、ひらが
 （変更あり。core の姓名のフルネーム（人名）は使っていません）。
 答えたあとに出す「ほかにも」の言葉の一覧（hints.js）も、この辞書（words.js）の語から、お題ごとに自動で選んだものです
 （変更あり。手作りの補い語を含みます）。
+判定には別に JMdict 由来の jmdict_words.js も使います（LICENSE-JMdict.txt。words.js とはライセンスが別です）。
+辞書にない「つないだ言葉」を判定するための2字の語の一覧（compound.js）も、この辞書の語から選んだものです（変更あり。
+接尾語の一覧は手作りです）。
 SudachiDict は Apache License 2.0 で配布されています。
 https://github.com/WorksApplications/SudachiDict
 

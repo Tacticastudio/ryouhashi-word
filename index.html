@@ -78,7 +78,7 @@
     <div class="status"><span id="time">のこり 30びょう</span><span id="qno">1もんめ</span><span id="score">0点</span></div>
     <form id="form" autocomplete="off">
       <label for="word" class="sr">言葉を入れる</label>
-      <input type="text" id="word" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <input type="text" id="word" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="32">
       <button type="submit" id="submitBtn">こたえる</button>
     </form>
   </section>
@@ -115,14 +115,17 @@
 </main>
 
 <footer>
-  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語など）を足して使っています。答えたあとの「ほかにも」の言葉も、この辞書の語からお題ごとに自動で選んだものです。
+  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語など）を足して使っています。答えたあとの「ほかにも」の言葉も、この辞書の語からお題ごとに自動で選んだものです。辞書にない「つないだ言葉」の判定には、辞書の2字の語も使っています。
   SudachiDict の small には UniDic（The UniDic Consortium、BSD ライセンス）の語彙が、core には NEologd（mecab-unidic-neologd、Toshinori Sato、Apache License 2.0）の語彙が含まれます。
   <a href="LICENSE-SudachiDict.txt">ライセンスの文</a></p>
+  <p>判定には JMdict（EDRDG、CC BY-SA 4.0）の見出しの読みも使っています（読みだけを取り出し、ひらがなに変えて別のファイルにしました）。<a href="LICENSE-JMdict.txt">JMdict のライセンスの文</a></p>
 </footer>
 
 <script src="words.js"></script>
 <script src="puzzles.js"></script>
 <script src="hints.js"></script>
+<script src="compound.js"></script>
+<script src="jmdict_words.js"></script>
 <script>
 /* KOTOBA-LOGIC-START */
 var KotobaLogic = (function () {
@@ -260,6 +263,52 @@ var KotobaLogic = (function () {
     return { has: function (w) { return w.length > 0 && w.indexOf("\n") === -1 && hay.indexOf("\n" + w + "\n") !== -1; } };
   }
 
+  // つないだ言葉（複合語）。辞書の lookup を包んで、辞書にない語でも次の形なら「ある」とする（3つ以上つなぐ形は通さない）：
+  //   w = A + B。A は辞書の語（2字以上。2字の語は data.short）。B は (1) 辞書の語で2字以上（2字の語は data.short）、(2) 先頭の濁点・半濁点を外した形が (1)（連濁：ぐも→くも）、
+  //   (3) 接尾語の一覧（data.suffixes：き・や・さん・ごっこ…）のどれか。A が2字のときは、B は (3) か3字以上の (1)(2) に限る（2字＋2字はでたらめが通りすぎる）。
+  // data.block は、不適切語の一覧（公開しない）の語のハッシュ（FNV-1a）。w の3字以上の部分にこれが含まれる形は通さない（うん＋こさん のようにずれて現れる NG も止める）。
+  // data.blockPrefix は差別語（jmdict_exclude_prefix.txt）のハッシュ。w がこれではじまる形だけ通さない（きちがいさん は止め、ゆきちがいさん は通す）。
+  // tools/build_words.py の compound_ok と同じ規則。変えるときは両方とテストを同時に変える。
+  function fnv1a(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+    return ("00000000" + h.toString(16)).slice(-8);
+  }
+  function compoundLookup(base, data) {
+    if (!data || typeof data.short !== "string") return base;
+    var shortHay = "\n" + data.short + "\n", suffixes = data.suffixes || [], block = data.block || [], blockPrefix = data.blockPrefix || [];
+    var MIN_A = 2;
+    function inShort(x) { return x.length === 2 && shortHay.indexOf("\n" + x + "\n") !== -1; }
+    // 辞書の語か。2字の語（short）は allowShort のときだけ見る
+    function inDict(x, allowShort) { return x.length >= MIN_LEN ? base.has(x) : allowShort && inShort(x); }
+    // B の連濁を戻した形（ぐも→くも）。濁点・半濁点がなければ null
+    function devoiced(b) { return has(DAKU, b.charAt(0)) ? DAKU[b.charAt(0)] + b.slice(1) : null; }
+    function hasBlocked(w) {
+      for (var k = MIN_LEN; k <= w.length; k++)
+        if (blockPrefix.indexOf(fnv1a(w.slice(0, k))) >= 0) return true;
+      for (var i = 0; i < w.length; i++)
+        for (var j = i + MIN_LEN; j <= w.length; j++)
+          if (block.indexOf(fnv1a(w.slice(i, j))) >= 0) return true;
+      return false;
+    }
+    function compound(w) {
+      if (w.length < MIN_A + 1 || w.length > MAX_LEN || hasBlocked(w)) return false;
+      for (var i = MIN_A; i < w.length; i++) {
+        var a = w.slice(0, i), b = w.slice(i);
+        var aShort = a.length < MIN_LEN; // A が2字：short の語
+        if (aShort && !inShort(a)) continue;
+        var d = devoiced(b);
+        // 安いもの（接尾語・2字の語の表）から確かめ、12.9MB の辞書を引く回数を減らす
+        var cheapB = suffixes.indexOf(b) >= 0 || (!aShort && b.length === 2 && (inShort(b) || (d !== null && inShort(d))));
+        if (cheapB && (aShort || base.has(a))) return true;
+        if (b.length < (aShort ? MIN_LEN : 2)) continue;
+        if (b.length >= MIN_LEN && (aShort || base.has(a)) && (inDict(b, true) || (d !== null && inDict(d, true)))) return true;
+      }
+      return false;
+    }
+    return { has: function (w) { return base.has(w) || compound(w); } };
+  }
+
   function evaluate(input, puzzle, wordSet) {
     var res = judge(input, puzzle, wordSet, new Set());
     if (res.reason === "empty") return { kind: "ignore", reason: "empty", word: res.word, points: 0 };
@@ -356,7 +405,7 @@ var KotobaLogic = (function () {
     remaining: remaining, shuffledOrder: shuffledOrder, puzzleAt: puzzleAt, evaluate: evaluate,
     failText: failText, pickHints: pickHints, dateKey: dateKey, puzzleLabel: puzzleLabel,
     shareText: shareText, parseRecords: parseRecords, recordScore: recordScore, recordsLine: recordsLine,
-    wordLookup: wordLookup
+    wordLookup: wordLookup, compoundLookup: compoundLookup, fnv1a: fnv1a
   };
 })();
 /* KOTOBA-LOGIC-END */
@@ -367,7 +416,13 @@ var KotobaLogic = (function () {
   var $ = function (id) { return document.getElementById(id); };
 
   var ready = typeof KOTOBA_WORDS === "string" && typeof KOTOBA_PUZZLES !== "undefined" && KOTOBA_PUZZLES.length > 0;
-  var wordSet = L.wordLookup(ready ? KOTOBA_WORDS : "");
+  var baseWords = L.wordLookup(ready ? KOTOBA_WORDS : "");
+  // compound.js が読めなかったときは、辞書の語だけで判定する
+  var compoundWords = L.compoundLookup(baseWords, typeof KOTOBA_COMPOUND !== "undefined" ? KOTOBA_COMPOUND : null);
+  // JMdict 由来の語（別ファイル）。読めなかったときは使わない。安い引き（0.4ms 前後）を、つないだ言葉の判定より先にする。
+  // つないだ言葉の部品には使わない（部品を増やすと、でたらめの字の並びが通りやすくなるため）
+  var jmdictWords = L.wordLookup(typeof KOTOBA_JMDICT === "string" ? KOTOBA_JMDICT : "");
+  var wordSet = { has: function (w) { return jmdictWords.has(w) || compoundWords.has(w); } };
   var hintData = typeof KOTOBA_HINTS !== "undefined" ? KOTOBA_HINTS : {};
 
   // 「ほかにも」の言葉を p に出す（ひとつずつ折り返さない塊にして、小さい画面でも崩れないようにする）。出せるものがなければ隠す

@@ -7,5 +7,7 @@
 - 一度開くと、端末にゲームのファイルを保存して、通信なしでも遊べます。
 - このページは GitHub Pages で公開しているため、ページを開くと GitHub が訪問者の IP アドレスなどを記録します（GitHub のプライバシーステートメントを参照）。
 - 辞書は SudachiDict（Works Applications、Apache License 2.0）から作りました。small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語・お〜付きの語など）を足して使っています。core には NEologd（mecab-unidic-neologd）の一部が含まれ、はてなキーワード・日本郵便の郵便番号データ・日本全国駅名一覧・人名（姓/名）エントリデータ由来の語があります。詳しくは `LICENSE-SudachiDict.txt` を見てください。
+- 判定には、JMdict/EDICT の辞書ファイル（Electronic Dictionary Research and Development Group の財産。同グループのライセンス https://www.edrdg.org/edrdg/licence.html に従って使用）の見出しの読みも使っています。読み（かな）だけを取り出し、ひらがなに変え、3〜8字に絞って `jmdict_words.js` にしました（意味・訳は使っていません。卑語・差別語などの印が付いた語は外しています）。`jmdict_words.js` は CC BY-SA 4.0 です（ほかのファイルとはライセンスが別）。詳しくは `LICENSE-JMdict.txt` を見てください。JMdict の最新版から定期的に作り直します。
+- 辞書にない「つないだ言葉」（おんせい＋き のように、辞書の言葉に辞書の言葉か「き・や・さん」などの語をつないだ、2つまでの形）も正解にします。判定には、辞書の2字の語の一覧と接尾語の一覧（`compound.js`）も使います（辞書の2字の語は SudachiDict small・core から選んだもの）。
 - 答えたあとに出す「ほかにも」の言葉（`hints.js`）も、この辞書の語から、お題ごとに自動で選んだものです（手作りの補い語を含みます）。
 - このゲームは Claude（AI）の手を借りて作りました。

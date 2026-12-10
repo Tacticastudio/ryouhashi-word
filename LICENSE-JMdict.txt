@@ -1,0 +1,26 @@
+りょうはしワードの JMdict 由来の辞書について
+============================================
+
+このアプリは JMdict/EDICT の辞書ファイルを使っています。これらのファイルは
+Electronic Dictionary Research and Development Group（EDRDG）の財産で、
+同グループのライセンスに従って使っています。
+This package uses the JMdict/EDICT dictionary files. These files are the property of
+the Electronic Dictionary Research and Development Group, and are used in conformance
+with the Group's licence.
+
+- JMdict：https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+- EDRDG：https://www.edrdg.org/
+- EDRDG のライセンス：https://www.edrdg.org/edrdg/licence.html
+- Copyright: James William Breen and The Electronic Dictionary Research and Development Group
+- ライセンス：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+使っているファイル：jmdict_words.js だけです。
+変更の内容：JMdict（JMdict_e、作成日 2026-12-10）の見出しの読み（かな）だけを取り出し、
+カタカナをひらがなに変え、3〜8字の語に絞り、SudachiDict 由来の辞書（words.js）にある語と、
+家族向けに外す語（不適切語の一覧の語、および卑語・差別語などの印 vulg・derog・X・sens が付いた語）を除きました。
+意味・英訳・品詞などは含みません。
+jmdict_words.js は CC BY-SA 4.0 で配布します。words.js（SudachiDict 由来、Apache License 2.0）
+とは別のファイルで、ライセンスも別です。
+このデータは無保証です（CC BY-SA 4.0 の5条、EDRDG のライセンスの5節）。
+このデータは JMdict の最新版から定期的に作り直しています（最終更新：2026-12-10）。

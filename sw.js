@@ -1,10 +1,10 @@
 "use strict";
 // 「りょうはしワード」の Service Worker。ホーム画面から開いたとき、オフラインでも遊べるようにする。
 // VERSION の値は tools/build_dist.py が中身のハッシュで置き換える（版が変わると古いキャッシュは消える）。
-// words.js・puzzles.js・hints.js も同じキャッシュに入れる。版は全部の中身から作るので、どれか1つが変わると
+// words.js・puzzles.js・hints.js・compound.js・jmdict_words.js と LICENSE-JMdict.txt も同じキャッシュに入れる。版は全部の中身から作るので、どれか1つが変わると
 // 全部まとめて入れ替わる（古い words.js と新しい puzzles.js・hints.js が混ざらない）。
 // このファイルは同じ場所・同じ名前で置き続けること（tools/運用メモ.md を参照）。
-var VERSION = "b786da74f517";
+var VERSION = "0c217563eae5";
 // scope（このサイトの範囲）を名前に入れる。同じオリジンの別の場所に置いた同じアプリの SW のキャッシュを、消してしまわないため。
 var PREFIX = "ryouhashi-word-" + self.registration.scope + "-";
 var CACHE = PREFIX + VERSION;
@@ -13,7 +13,10 @@ var FILES = [
   "./words.js",
   "./puzzles.js",
   "./hints.js",
+  "./compound.js",
+  "./jmdict_words.js",
   "./LICENSE-SudachiDict.txt",
+  "./LICENSE-JMdict.txt",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

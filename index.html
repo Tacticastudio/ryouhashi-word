@@ -39,12 +39,15 @@
   .reason { margin: 4px 0; text-align: center; font-weight: bold; color: var(--ng); }
   .found { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .found li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+  .hints { margin: 10px 0; text-align: center; line-height: 1.9; }
+  .hint { display: inline-block; white-space: nowrap; font-weight: bold; }
   .result h2 { font-size: 22px; margin: 4px 0; text-align: center; }
   .score { font-size: 48px; font-weight: bold; text-align: center; margin: 0; line-height: 1.2; }
   .records { margin: 4px 0; text-align: center; color: var(--sub); text-wrap: balance; }
   .result h3 { font-size: 16px; margin: 12px 0 4px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; justify-content: center; }
   textarea { width: 100%; font-size: 16px; font-family: inherit; padding: 6px; border: 2px solid var(--line); border-radius: 8px; }
+  .note { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--sub); }
   footer { margin: 16px auto 0; max-width: 480px; font-size: 13px; color: var(--sub); }
   footer a { color: var(--accent); }
   @media (max-height: 340px) {
@@ -85,6 +88,8 @@
     <p class="answer" id="correctLine"></p>
     <p class="gain" id="gain"></p>
     <p class="records" id="correctTotal"></p>
+    <p class="hints" id="correctHints" hidden></p>
+    <p class="note" id="correctNote" hidden>意味は説明しません。知らない言葉は、おうちの人や辞書で調べてね。</p>
     <div class="buttons"><button type="button" id="nextBtn" aria-describedby="correctLine correctTotal">つぎへ</button></div>
   </section>
 
@@ -95,10 +100,8 @@
     <p class="records" id="resultCount"></p>
     <p class="records newbest" id="resultNew" hidden></p>
     <p class="records" id="resultRecords"></p>
-    <div id="examplesBox">
-      <h3 id="examplesTitle">この問題の答えの例</h3>
-      <ul class="found" id="examples"></ul>
-    </div>
+    <p class="hints" id="resultHints" hidden></p>
+    <p class="note" id="resultNote" hidden>意味は説明しません。知らない言葉は、おうちの人や辞書で調べてね。</p>
     <div class="buttons">
       <button type="button" id="copyBtn">けっかをコピー</button>
       <button type="button" id="againBtn" class="sub">もういちど</button>
@@ -112,13 +115,14 @@
 </main>
 
 <footer>
-  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語など）を足して使っています。
+  <p>辞書：SudachiDict（Works Applications、Apache License 2.0）。このアプリでは、small と core の辞書のすべての語（名詞・動詞・形容詞・副詞・固有名詞など）の読みを取り出し、ひらがなに変え、動詞・形容詞などの変化した形と、手作りの補い語（あいさつ・連語など）を足して使っています。答えたあとの「ほかにも」の言葉も、この辞書の語からお題ごとに自動で選んだものです。
   SudachiDict の small には UniDic（The UniDic Consortium、BSD ライセンス）の語彙が、core には NEologd（mecab-unidic-neologd、Toshinori Sato、Apache License 2.0）の語彙が含まれます。
   <a href="LICENSE-SudachiDict.txt">ライセンスの文</a></p>
 </footer>
 
 <script src="words.js"></script>
 <script src="puzzles.js"></script>
+<script src="hints.js"></script>
 <script>
 /* KOTOBA-LOGIC-START */
 var KotobaLogic = (function () {
@@ -242,6 +246,7 @@ var KotobaLogic = (function () {
   }
 
   // raw は [はじめ, おわり, [答えの例…]] の並び。order の index 番目のお題を返す
+  // （examples は今の画面では使わない。puzzles.js の形を保つために返している）
   function puzzleAt(raw, order, index) {
     var p = raw[order[index]];
     return { head: p[0], tail: p[1], examples: p[2] };
@@ -268,8 +273,26 @@ var KotobaLogic = (function () {
     return messageFor({ ok: false, reason: reason, word: "" }, puzzle);
   }
 
-  // 失敗した問題の答えの例（厳選リストの先頭から最大 limit 語）
-  function exampleAnswers(puzzle, limit) { return puzzle.examples.slice(0, limit); }
+  // 答えたあとに出す「ほかにも」の言葉を3つ選ぶ。lists は hints.js のそのお題の一覧（3字・4字…8字の順）。
+  // 短い＝3字、中くらい＝5字（なければ4字、6字）、長い＝ある中で最長（8→7→6字）。exclude（入れた語）と重なる語、選んだ語どうしの重なりは避ける。
+  // rand は 0以上1未満の乱数（テストでは差し替える）。選べないものは出さない。点数＝文字数。表示の順は短い・中・長い
+  function pickHints(lists, exclude, rand) {
+    var taken = exclude.slice();
+    function pick(n) {
+      var arr = (lists[n - 3] || []).filter(function (w) { return taken.indexOf(w) < 0; });
+      if (arr.length === 0) return null;
+      var w = arr[Math.min(arr.length - 1, Math.floor(rand() * arr.length))];
+      taken.push(w);
+      return w;
+    }
+    function first(order) {
+      for (var i = 0; i < order.length; i++) { var w = pick(order[i]); if (w !== null) return w; }
+      return null;
+    }
+    var long = first([8, 7, 6]), mid = first([5, 4, 6]), short = first([3]);
+    return [short, mid, long].filter(function (w) { return w !== null; })
+      .map(function (w) { return { word: w, points: w.length }; });
+  }
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function dateKey(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
@@ -331,7 +354,7 @@ var KotobaLogic = (function () {
     LIMIT_MS: LIMIT_MS, MAX_SCORE: MAX_SCORE, RECORD_KEY: RECORD_KEY,
     normalize: normalize, headOf: headOf, tailOf: tailOf, judge: judge, messageFor: messageFor,
     remaining: remaining, shuffledOrder: shuffledOrder, puzzleAt: puzzleAt, evaluate: evaluate,
-    failText: failText, exampleAnswers: exampleAnswers, dateKey: dateKey, puzzleLabel: puzzleLabel,
+    failText: failText, pickHints: pickHints, dateKey: dateKey, puzzleLabel: puzzleLabel,
     shareText: shareText, parseRecords: parseRecords, recordScore: recordScore, recordsLine: recordsLine,
     wordLookup: wordLookup
   };
@@ -345,6 +368,25 @@ var KotobaLogic = (function () {
 
   var ready = typeof KOTOBA_WORDS === "string" && typeof KOTOBA_PUZZLES !== "undefined" && KOTOBA_PUZZLES.length > 0;
   var wordSet = L.wordLookup(ready ? KOTOBA_WORDS : "");
+  var hintData = typeof KOTOBA_HINTS !== "undefined" ? KOTOBA_HINTS : {};
+
+  // 「ほかにも」の言葉を p に出す（ひとつずつ折り返さない塊にして、小さい画面でも崩れないようにする）。出せるものがなければ隠す
+  function showHints(p, puzzle, exclude) {
+    var lists = hintData[puzzle.head + puzzle.tail];
+    var hints = lists ? L.pickHints(lists, exclude, Math.random) : [];
+    p.textContent = "";
+    p.hidden = hints.length === 0;
+    $(p.id.replace("Hints", "Note")).hidden = hints.length === 0; // 注意書きは「ほかにも」と一緒に出す
+    if (hints.length === 0) return;
+    p.appendChild(document.createTextNode("ほかにも："));
+    hints.forEach(function (h, i) {
+      if (i > 0) p.appendChild(document.createTextNode("・"));
+      var span = document.createElement("span");
+      span.className = "hint";
+      span.textContent = h.word + "（" + h.points + "点）";
+      p.appendChild(span);
+    });
+  }
 
   // phase：start → play（答えを待つ）→ correct（正解の表示）→ play … → over。
   // 日付は挑戦を始めた時に1回だけ読む（0時をまたいでも、その挑戦の記録は始めた日のもの）
@@ -352,14 +394,6 @@ var KotobaLogic = (function () {
 
   function show(name) {
     ["start", "play", "correct", "result"].forEach(function (id) { $(id).hidden = id !== name; });
-  }
-  function fillList(ul, words) {
-    ul.textContent = "";
-    words.forEach(function (w) {
-      var li = document.createElement("li");
-      li.textContent = w;
-      ul.appendChild(li);
-    });
   }
   function todayParts() {
     var now = new Date();
@@ -450,6 +484,7 @@ var KotobaLogic = (function () {
     $("gain").textContent = "＋" + res.points + "点";
     $("correctTotal").textContent = "ごうけい " + state.total + "点";
     $("nextBtn").textContent = state.index + 1 >= state.order.length ? "けっかを見る" : "つぎへ";
+    showHints($("correctHints"), state.puzzle, [res.word]);
     show("correct");
     $("nextBtn").focus();
   }
@@ -480,11 +515,8 @@ var KotobaLogic = (function () {
     $("resultNew").textContent = banner;
     $("resultNew").hidden = banner === "";
     $("resultRecords").textContent = L.recordsLine(out.records, state.key);
-    $("examplesBox").hidden = cleared;
-    if (!cleared) {
-      $("examplesTitle").textContent = "「" + L.puzzleLabel(state.puzzle) + "」の答えの例";
-      fillList($("examples"), L.exampleAnswers(state.puzzle, 3));
-    }
+    if (cleared) { $("resultHints").hidden = true; $("resultNote").hidden = true; }
+    else showHints($("resultHints"), state.puzzle, []);
     $("copyMsg").textContent = "";
     $("shareFallback").hidden = true;
     show("result");
